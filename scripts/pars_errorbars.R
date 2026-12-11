@@ -20,11 +20,12 @@ pars_errorbars <- function(dataset = "fb-test",
                            st_str = "",
                            alt = "",
                            plt_shape = "traits",
+                           split_plots = FALSE,
                            output = "pdf") {
     if (FALSE) {
         dataset <- "fb-test"; scens <- 0; st_str = ""
-        dataset <- "sim-test-inf1"; scens <- 0; st_str <- "Validating BICI"
-        alt <- ""; plt_shape <- "traits"; output <- "pdf"
+        dataset <- "sim-test-inf2"; scens <- 0; st_str <- "Validating BICI"
+        alt <- ""; plt_shape <- "traits"; split_plots = FALSE; output <- "pdf"
     }
 
     {
@@ -116,8 +117,8 @@ pars_errorbars <- function(dataset = "fb-test",
           "SS End\nTr1+2", "MS End\nTr1+2", "No Var\nTr1+2")
     } else if (dataset == "sim-test-inf1") {
         c("SS End\nTr1", "MS End\nTr1", "SS End\nTr1+2", "MS End\nTr1+2")
-    } else if (dataset == "sim-test-inf2") {
-        c("Correct model",
+    } else if (dataset == "sim-test-inf2" && FALSE) {
+        c("Reference model",
           "Overfitting MSE to No Vars",
           "Overfitting MSE to ST",
           "Testing h2=0",
@@ -155,7 +156,13 @@ pars_errorbars <- function(dataset = "fb-test",
         ymax <- x1[parameter == par, max(hdi95max)]
         ymax <- ymax + 0.1 * abs(ymax)
 
-        priors2 <- priors[parameter == par, .(scen = as.integer(scen), true_val)]
+        ymean <- x1[parameter == par,
+                    .(est_val = mean(median)),
+                    .(scen = as.integer(scen))]
+
+        priors2 <- priors[parameter == par,
+                          .(scen = as.integer(scen),
+                            true_val)]
 
         # Colour = type vs colour = convergence
 
@@ -163,13 +170,24 @@ pars_errorbars <- function(dataset = "fb-test",
         # conv_cols <- c("blue3", "green4", "yellow3","red2")
         conv_values <- c("blue3", "blue3", "red2","red2", "grey30")
 
+        # For simulations show true input parameter as a horizontal green line
         true_line <- if (is_sim) {
             geom_segment(aes(x = scen - 0.5, xend = scen + 0.5,
                              y = true_val, yend = true_val),
                          priors2,
                          colour = "green",
-                         linewidth = 0.5 / .pt,
-                         linetype = "dashed")
+                         # linetype = "dotted",
+                         linewidth = 0.25)
+        }
+
+        # For multiple replicates show the mean median as a horizontal blue line
+        mean_median_line <- if (is_sim) {
+            geom_segment(aes(x = scen - 0.5, xend = scen + 0.5,
+                             y = est_val, yend = est_val),
+                         ymean,
+                         colour = "blue",
+                         # linetype = "dotted",
+                         linewidth = 0.25)
         }
 
         ggplot(x1[parameter == par]) +
@@ -180,8 +198,10 @@ pars_errorbars <- function(dataset = "fb-test",
                           linewidth = 0.5 / .pt,
                           width = 0.5) +
             true_line +
+            mean_median_line +
             geom_point(position = position_dodge2(width = 0.5),
-                       size = 1 / .pt) +
+                       size = 1 / .pt,
+                       colour = "black") +
             # geom_hline(yintercept = y_rng[[2]],
             #            colour = "grey", linewidth = 0.5, linetype = "dashed") +
             # scale_colour_manual(breaks = c("uniform", "inverse", "constant"),
@@ -210,35 +230,80 @@ pars_errorbars <- function(dataset = "fb-test",
 
     plts$empty <- ggplot() + theme_classic()
 
-    pmat <- get_plot_matrix(pars, plt_shape)
+    if (plt_shape == "traits" || !split_plots) {
+        pmat <- get_plot_matrix(pars, plt_shape, split_plots)
 
-    plt <- plot_grid(title_plt,
-                     plot_grid(plotlist = plts[pmat$plt_names],
-                               nrow = pmat$nr,
-                               ncol = pmat$nc,
-                               align = "hv"),
-                     ncol = 1,
-                     rel_heights = c(0.5, pmat$nr))
+        plt_cov <- plot_grid(title_plt,
+                             plot_grid(plotlist = plts[pmat$plt_names],
+                                       nrow = pmat$nr,
+                                       ncol = pmat$nc,
+                                       align = "hv"),
+                             ncol = 1,
+                             rel_heights = c(0.5, pmat$nr))
 
-    if (str_length(alt) > 0) alt <- str_c("-", alt)
+        if (str_length(alt) > 0) alt <- str_c("-", alt)
 
-    plt_str <- str_glue("{gfx_dir}/{dataset}-all_hpdi{alt}")
+        plt_str <- str_glue("{gfx_dir}/{dataset}-all_hpdi{alt}")
 
-    message(str_glue("plotted '{plt_str}'"))
+        message(str_glue("plotted '{plt_str}'"))
 
-    walk(output, \(op) {
-        ggsave(str_glue("{plt_str}.{op}"), plt,
-               width = 3 * pmat$nc,
-               height = 2 * (pmat$nr + 0.5))
-    })
+        walk(output, \(op) {
+            ggsave(str_glue("{plt_str}.{op}"), plt,
+                   width = 3 * pmat$nc,
+                   height = 2 * (pmat$nr + 0.5))
+        })
 
-    plt
+        plt
+    } else {
+        pmat <- get_plot_matrix(pars, plt_shape, split_plots)
+
+        plt_cov <- plot_grid(title_plt,
+                             plot_grid(plotlist = plts[pmat$cov_names],
+                                       nrow = pmat$nr,
+                                       ncol = pmat$nc_cov,
+                                       align = "hv"),
+                             ncol = 1,
+                         rel_heights = c(0.5, pmat$nr))
+
+        plt_ncov <- plot_grid(title_plt,
+                              plot_grid(plotlist = plts[pmat$ncov_names],
+                                        nrow = pmat$nr,
+                                        ncol = pmat$nc_ncov,
+                                        align = "hv"),
+                              ncol = 1,
+                              rel_heights = c(0.5, pmat$nr))
+
+        if (str_length(alt) > 0) alt <- str_c("-", alt)
+
+        plt_str <- str_glue("{gfx_dir}/{dataset}-all_hpdi-cov{alt}")
+
+        message(str_glue("plotted '{plt_str}'"))
+
+        walk(output, \(op) {
+            ggsave(str_glue("{plt_str}.{op}"), plt_cov,
+                   width = 3 * pmat$nc,
+                   height = 2 * (pmat$nr_cov + 0.5))
+        })
+
+        plt_str <- str_glue("{gfx_dir}/{dataset}-all_hpdi-ncov{alt}")
+
+        message(str_glue("plotted '{plt_str}'"))
+
+        walk(output, \(op) {
+            ggsave(str_glue("{plt_str}.{op}"), plt_ncov,
+                   width = 3 * pmat$nc,
+                   height = 2 * (pmat$nr_ncov + 0.5))
+        })
+
+        list(plt_cov = plt_cov,
+             plot_ncov = plot_ncov)
+    }
 }
 
 if (FALSE) {
-    pars_errorbars("fb-test", 0, "Testing BICI on FB data")
-    pars_errorbars("sim-test-inf1", 0, "Validating BICI on Simulated data")
-    pars_errorbars("sim-test-inf2", 0, "Validating BICI on Simulated data")
-    pars_errorbars("sim-events", 0, "Testing BICI's handling of events")
+    pars_errorbars("fb-test",       0, st_str = "Testing BICI on FB data")
+    pars_errorbars("sim-test-inf1", 0, st_str = "Validating BICI on Simulated data")
+    pars_errorbars("sim-test-inf2", 0, st_str = "Validating BICI on Simulated data")
+    pars_errorbars("sim-events",    0, st_str = "Testing BICI's handling of events")
 }
 
