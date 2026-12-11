@@ -2,6 +2,7 @@
     library(data.table)
     library(purrr)
     library(stringr)
+    library(xtable)
 
     safe_source("rename_pars.R")
 }
@@ -11,6 +12,7 @@
 sbc <- function(dataset = "sim-test-inf1", scen = 2) {
     if (FALSE) {
         dataset <- "sim-test-inf1"; scen <- 2
+        dataset <- "sim-test-inf2"; scen <- 2
     }
 
     {
@@ -89,13 +91,16 @@ sbc <- function(dataset = "sim-test-inf1", scen = 2) {
     setorder(x1, tmp)
     x1[, tmp := NULL]
 
-    pb <- x1[!is.na(true_val),
-      .(coverage    = hdi95min < true_val & true_val < hdi95max,
-        rel_bias    = (median - true_val) / sd,
-        contraction = 1 - sd^2 / prior_var),
-      Param]
+    # Nudge the HDI down by 1% to capture 0 when true_val = 0
+    x1[true_val == 0, hdi95min := hdi95min - (hdi95max - hdi95min) / 100]
 
-    pbm <- pb[, .SD |> map(mean) |> map(round, 2), Param]
+    pb <- x1[!is.na(true_val),
+             .(coverage    = between(true_val, hdi95min, hdi95max),
+               rel_bias    = (median - true_val) / sd,
+               contraction = 1 - sd^2 / prior_var),
+             .(parameter, Param)]
+
+    pbm <- pb[, .SD |> map(mean) |> map(round, 2), .(parameter, Param)]
 
     pbm
 }
@@ -104,6 +109,34 @@ sbc <- function(dataset = "sim-test-inf1", scen = 2) {
 if (FALSE) {
     out <- sbc("sim-test-inf1", 1)
     out <- sbc("sim-test-inf1", 2)
+    out <- map(1:8, \(i) sbc("sim-test-inf2", i)) |>
+        rbindlist(idcol = "scen")
+
+    out[, `:=`(scen = str_c("s", scen),
+               Param := NULL)]
+
+    out2 <- out |>
+        melt(id.vars = c("scen", "parameter"),
+             variable.factor = FALSE) |>
+        dcast(... ~ scen, measure.var = "value")
+
+    par_order <- out[, unique(parameter)]
+    out2[, rank := match(parameter, par_order)]
+    setorder(out2, rank)
+    out2[, rank := NULL]
+    out2[, variable := fcase(variable == "coverage", "Coverage",
+                             variable == "rel_bias", "Rel. Bias",
+                             variable == "contraction", "Contraction")]
+
+
+    xout <- xtable(out2,
+                   align = c("r", "l", "l", rep("S", ncol(out2) - 2)))
+    align(xout) <- align(xout) |> str_replace("r", "S")
+    print(xout,
+          comment = FALSE,
+          include.rownames = FALSE,
+          booktabs = TRUE,
+          hline.after = c(-1, 0, 9, 18, 27, 36, 45, 63, nrow(out2)))
 }
 
 if (FALSE) {
