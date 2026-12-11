@@ -8,17 +8,21 @@
     library(RColorBrewer)
     library(cowplot)
 
-    source("utils.R")
-    source("rename_pars.R")
+    safe_source("utils.R",
+                "rename_pars.R",
+                "get_plot_matrix.R")
 }
 
 plot_chains <- function(dataset = "fb-test",
                         scen = 1, rep = 1,
-                        plt_shape = "traits") {
+                        plt_shape = "compact",
+                        split_plots = FALSE) {
     if (FALSE) {
         dataset <- "sim-test-inf1"; scen <- 1; rep <- 1
+        dataset <- "sim-n-inf"; scen <- 2; rep <- 1
         dataset <- "fb-test"; scen <- 7; rep <- 1
-        plt_shape <- "traits"
+        plt_shape <- "compact"
+        split_plots <- FALSE
     }
 
     message(str_glue("plotting chain for '{dataset}' / s{scen}-{rep}"))
@@ -53,6 +57,16 @@ plot_chains <- function(dataset = "fb-test",
 
     pars <- ltraces$parameter |> levels()
 
+    setup <- str_glue("{res_dir}/scen-{scen}-{rep}.rds") |>
+        readRDS() |>
+        _$params$setup |>
+        str_extract("_(\\d+)_", 1) |>
+        as.integer()
+
+    pars <- str_replace(pars, "weight_", str_glue("weight{setup}_"))
+
+    ltraces[, parameter := str_replace(parameter, "weight_", str_glue("weight{setup}_"))]
+
     rf <- str_glue("{res_dir}/scen-{scen}-{rep}.rds")
     if (file.exists(rf)) {
         res_file <- readRDS(rf)
@@ -67,11 +81,13 @@ plot_chains <- function(dataset = "fb-test",
         description <- ""
     }
 
+    priors[, parameter := str_replace(parameter, "weight_", str_glue("weight{setup}_"))]
+
     nchains <- ltraces$chain |> levels() |> length()
     thin <- 1L
     plts <- map(pars, \(par) {
         if (FALSE) {
-            i <- 1
+            i <- 22
             par <- pars[[i]]
         }
         X <- ltraces[parameter == par][seq(1, .N, thin)]
