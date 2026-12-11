@@ -13,7 +13,7 @@ pred_accs_plot <- function(dataset = "sim-test-inf", scen = 2, rep = 1, sdp = "s
         dataset <- "sim-test-inf1"
         scen <- 2
         rep <- 1
-        sdp <- c("all", "sire", "progeny")[2]
+        sdp <- c("all", "sire", "dam", "progeny")[2]
     }
 
     name <- str_glue("scen-{scen}-{rep}")
@@ -49,29 +49,35 @@ pred_accs_plot <- function(dataset = "sim-test-inf", scen = 2, rep = 1, sdp = "s
                                   "latency"        = "lat",
                                   "detectability"  = "det",
                                   "tolerance"      = "tol",
-                                  "endurance"      = "end",
+                                  "endurance"      = "tol",
                                   "BV" = "g", "GV" = "g")))
     cols <- c("id", "sus_g", "inf_g", "tol_g")
-    setcolorder(x, cols, skip_absent = TRUE)
 
     if (any(cols %notin% names(x))) {
         message("Warning: missing columns!")
         return(NULL)
     }
 
+    x[, r0 := sus_g + inf_g + tol_g]
+
+    cols <- c(cols, "r0")
+    setcolorder(x, cols, skip_absent = TRUE)
+
     rf <- str_glue("{data_dir}/{name}-out/summary_inf.rds")
     if (!file.exists(rf)) {
         message(str_glue("Warning: missing '{rf}'"))
-        return(c(sus = 0, inf = 0, tol = 0))
+        return(c(sus = 0, inf = 0, tol = 0, r0 = 0))
     }
     y <- readRDS(rf)$popn[sdp %in% sdp_, .SD, .SDcols = patterns("(^id$|_g$)")]
 
-    y <- y[, map(.SD, median), id, .SDcols = patterns("_g$")]
+    y[, r0 := sus_g + inf_g + tol_g]
+
+    y <- y[, map(.SD, median), id, .SDcols = patterns("r0|_g$")]
     setcolorder(y, cols, skip_absent = TRUE)
 
-    xy <- merge(melt(x[, .SD, .SDcols = patterns("id|_g$")],
+    xy <- merge(melt(x[, .SD, .SDcols = patterns("id|r0|_g$")],
                      id.vars = "id", value.name = "x"),
-                melt(y[, .SD, .SDcols = patterns("id|_g$")],
+                melt(y[, .SD, .SDcols = patterns("id|r0|_g$")],
                      id.vars = "id", value.name = "y"))
 
     qx <- xy[, quantile(x, 0.8) |> as.numeric()]
@@ -101,7 +107,7 @@ pred_accs_plot <- function(dataset = "sim-test-inf", scen = 2, rep = 1, sdp = "s
              y = "Estimated BVs") +
         # coord_fixed() +
         facet_wrap(vars(variable),
-                   ncol = 3,
+                   ncol = 2,
                    # scales = "free",
                    labeller = labeller(
                        variable = c(sus_g = "Genetic Susceptibility",
@@ -179,6 +185,7 @@ pred_accs <- function(dataset = "sim-test-inf1",
     x[, r0 := sus_g + inf_g + tol_g]
 
     if (any(cols %notin% names(x))) {
+        message("Warning: EBVs not present")
         return(c(sus = 0, inf = 0, tol = 0, r0 = 0))
     }
 
@@ -207,29 +214,29 @@ pred_accs <- function(dataset = "sim-test-inf1",
         c(sus = cor.test(x$sus_g, y$sus_g, method = method)$estimate |> unname(),
           inf = cor.test(x$inf_g, y$inf_g, method = method)$estimate |> unname(),
           tol = cor.test(x$tol_g, y$tol_g, method = method)$estimate |> unname(),
-          r0  = cor.test(x$r0,    y$r0,    method = method)$estimate |> unname())
+          r0  = cor.test(x$r0, y$r0, method = method)$estimate |> unname())
     } else if (is.numeric(method)) {
         p <- method |> max(0.001) |> min(0.999)
 
         x[, `:=`(top_sus = sus_g >= quantile(sus_g, p),
                  top_inf = inf_g >= quantile(inf_g, p),
                  top_tol = tol_g >= quantile(tol_g, p),
-                 top_r0  = r0    >= quantile(r0,    p))]
+                 top_r0 = r0 >= quantile(r0, p))]
 
         y[, `:=`(top_sus = sus_g >= quantile(sus_g, p),
                  top_inf = inf_g >= quantile(inf_g, p),
                  top_tol = tol_g >= quantile(tol_g, p),
-                 top_r0  = r0    >= quantile(r0,    p))]
+                 top_r0 = r0 >= quantile(r0, p))]
 
         c(sus = mean(x$top_sus & y$top_sus) / (1 - p),
           inf = mean(x$top_inf & y$top_inf) / (1 - p),
           tol = mean(x$top_tol & y$top_tol) / (1 - p),
-          r0  = mean(x$top_r0  & y$top_r0)  / (1 - p))
+          r0  = mean(x$top_r0 & y$top_r0) / (1 - p))
     }
 }
 
 if (FALSE) {
-    dataset <- "sim-test-inf1"
+    dataset <- "sim-test-inf2"
 
     {
         base_dir <- str_glue("datasets/{dataset}")
@@ -245,7 +252,7 @@ if (FALSE) {
     reps  <- map_int(sr, 2)
 
     methods <- c("pearson", "kendall", "spearman", "top20")[1]
-    sdp <- c("sire", "dam", "progeny")[3]
+    sdp <- c("all", "sire", "dam", "progeny")[c(2, 3)]
 
     PAs <- map(methods, \(method) {
         PAs <- map2(scens, reps, possibly(
@@ -262,7 +269,16 @@ if (FALSE) {
         }) |>
         setNames(methods)
 
+    xout <- PAs$pearson |>
+        melt(id.var = "scen") |>
+        dcast(variable ~ ...) |>
+        xtable(align = c("l", "l", rep("S", nrow(PAs$pearson))))
+    print(xout,
+          comment = FALSE,
+          include.rownames = FALSE,
+          booktabs = TRUE)
+
     saveRDS(PAs, str_glue("{meta_dir}/PAs{parents}.rds",
-                          parents = if (any("parents", "sire", "dam") %in% sdp) "-parents" else ""))
+                          parents = if (all("all", "progeny") %notin% sdp) "-parents" else ""))
 }
 
