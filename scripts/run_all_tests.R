@@ -43,7 +43,7 @@ run_all_tests <- function(dataset = "fb-test",
 
     fix_H_links(dataset)
 
-    get_ds_times(dataset, 10)
+    get_ds_times(dataset, 1)
 
     sr <- list.files(res_dir) |>
         str_sort(numeric = TRUE) |>
