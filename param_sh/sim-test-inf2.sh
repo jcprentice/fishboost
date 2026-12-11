@@ -7,7 +7,7 @@
 #  memory limit of 1 Gbyte: -l h_vmem
 #$ -N sim-ti2
 #$ -pe sharedmem 16
-#$ -t 1-60
+#$ -t 1-80
 #$ -R y
 #$ -P roslin_wilson
 #$ -cwd
