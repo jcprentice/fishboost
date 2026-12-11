@@ -73,7 +73,7 @@ fig_posteriors <- function(dataset = "fb-test", scen = 1, rep = 1) {
         return(NULL)
     }
 
-    trials <- str_extract(names(x), "beta_Tr(.)", group = 1) |>
+    trials <- str_extract(names(x), "beta_Tr(.)", 1) |>
         discard(is.na) |> unique() |> as.integer() |> sort()
 
 

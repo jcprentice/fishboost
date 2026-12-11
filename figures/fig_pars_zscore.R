@@ -135,7 +135,7 @@ fig_pars_zscore <- function(dataset = "sim-test-inf1", scens = 0) {
             theme_natcom()
     }) |> setNames(pars)
 
-    trials <- str_extract(pars, "beta_Tr(.)", group = 1) |>
+    trials <- str_extract(pars, "beta_Tr(.)", 1) |>
         discard(is.na) |> unique() |> as.integer() |> sort()
 
     plt_names <- c(
