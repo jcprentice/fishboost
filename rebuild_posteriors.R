@@ -191,8 +191,8 @@ rebuild_bici_posteriors <- function(dataset = "fb-test",
 
     xp[parameter %in% cols, `:=`(ESS = ess, GR = grd)]
     xp[, convergence := fcase(ESS >= 500 & GR < 1.05, "***",
-                              ESS >= 200 & GR < 1.1, "**",
-                              ESS >= 100 & GR < 1.2, "*",
+                              ESS >= 200 & GR < 1.1,  "**",
+                              ESS >= 100 & GR < 1.2,  "*",
                               default = "")]
 
     res_file <- str_glue("{res_dir}/{name}.rds")
