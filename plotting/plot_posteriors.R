@@ -106,7 +106,7 @@ plot_posteriors <- function(dataset = "fb-final", scen = 1, rep = 1,
         }
     }
 
-    trials <- str_extract(names(x), "beta_Tr(.)", group = 1) |>
+    trials <- str_extract(names(x), "beta_Tr(.)", 1) |>
         discard(is.na) |> unique() |> as.integer() |> sort()
 
     if (any(str_detect(names(x), "weight_"))) {
