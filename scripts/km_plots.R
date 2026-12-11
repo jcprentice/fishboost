@@ -107,7 +107,7 @@ km_plots <- function(dataset = "fb-test",
 
     # Grab the descriptions of the first available result for each scen
     descriptions <- map_chr(scens, \(i) {
-        f <- list.files(res_dir),
+        f <- list.files(res_dir,
                         str_glue("scen-{i}-"),
                         full.names = TRUE)
         readRDS(f[[1]])$params$description
