@@ -175,6 +175,14 @@ make_parameters <- function(
         group_size <- iceil(nprogeny / ngroups)
     }
 
+    trials <- if (str_starts(setup, "fb")) {
+        str_extract(setup, "_(\\d+)", 1) |>
+            str_split_1("") |>
+            as.integer()
+    } else {
+        seq(ntrials)
+    }
+
     # No trial FEs if only one trial
     if (ntrials == 1) {
         FEs$trial <- ""
@@ -496,12 +504,16 @@ make_parameters <- function(
 
 
     # Patch data with values from dataset / scenario posterior
-    patch_dataset <- ""
-    patch_name <- "scen-1-1"
-    # Use mean / median / randomly sample from posterior
-    patch_type <- c("mean", "median", "sampled")[[2]]
-    # Use states to patch EBVs and parameters (otherwise use trace files)
-    patch_state <- FALSE
+    patch <- list(
+        dataset = "",
+        name = "scen-1-1",
+        # scen = 1L,
+        # rep = 1L,
+        # Use mean / median / randomly sample from posterior
+        type = c("median", "mean", "sampled")[[1]],
+        # Use states to patch EBVs and parameters (otherwise use trace files)
+        state = FALSE
+    )
 
     # Use weight if available
     use_weight <- "log" # "log" or "linear"
@@ -531,7 +543,7 @@ make_parameters <- function(
     params <- mget(
         # Inputs
         c("description", "dataset", "scenario", "name", "label", "replicate", "seed",
-          "model_type", "sim_new_data", "setup", "group_layout",
+          "model_type", "sim_new_data", "setup", "trials", "group_layout",
           "h2", "vars", "cors", "IEs",
           # Population parameters
           "ntrials", "nsires", "ndams", "nparents", "nprogeny", "ngroups", "ntotal",
@@ -555,7 +567,7 @@ make_parameters <- function(
           "phi", "nsample_per_gen", "sample_states",
           "time_step", "time_step_bici", "censor", "nreps",
           "fix_donors", "t_demote", "fix_eq_time",
-          "pass_events", "patch_dataset", "patch_name", "patch_type", "patch_state",
+          "pass_events", "patch",
           "use_weight", "use_grm", "traits_source", "trans_tree", "provide_ies",
           "t_end", "select_on", "select_top",
           "msgs", "DEBUG"))

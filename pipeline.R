@@ -64,11 +64,13 @@ run_from_script <- length(cmd_args) > 0
     params <- tidy_up_periods(params)
 
     # Patch params with posterior mean values from data set/scenario
-    params$patch_dataset <- "fb-test"
-    params$patch_name <- "scen-1-1"
+    params$patch <- list(
+        dataset = "fb-test",
+        name = "scen-1-1",
+        type = "sampled",
+        state = 1L
+    )
     params$traits_source <- "pedigree" # posterior
-    params$patch_type <- "sampled"
-    params$patch_state <- 1
     params$skip_patches <- c() #, "covariance")
 
     params2 <- params |>
@@ -103,9 +105,9 @@ if (params$sim_new_data %in% c("r", "bici")) {
     params$fix_donors <- "no_Tsign_survivors" # c("time", "no_Tsign_survivors")
 } else {
     # params$sim_new_data %in% summary_{sim,inf,ps}
-    rf <- with(params, str_glue("datasets/{patch_dataset}/data/",
-                                "{patch_name}-out/{sim_new_data}.rds"))
-    popn <- readRDS(rf)$popn[state == max(params$patch_state, 1L)]
+    rf <- with(params, str_glue("datasets/{patch$dataset}/data/",
+                                "{patch$name}-out/{sim_new_data}.rds"))
+    popn <- readRDS(rf)$popn[state == max(params$patch$state, 1L)]
     popn[, state := NULL]
 }
 

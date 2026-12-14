@@ -69,10 +69,10 @@ generate_km_data_sire <- function(dataset = "fb-final",
         }
         params$sim_new_data  <- "r"
         params$traits_source <- "posterior"
-        params$patch_dataset <- dataset
-        params$patch_name    <- str_glue("scen-{scen}-1")
-        params$patch_type    <- opts$post
-        params$patch_state   <- TRUE # str_starts(dataset, "fb")
+        params$patch <- list(dataset = dataset,
+                             name    = str_glue("scen-{scen}-1"),
+                             type    = opts$post,
+                             state   = TRUE) # str_starts(dataset, "fb")
         params$msgs          <- FALSE
 
         # Check if weight1 and weight2 missing, if so add them

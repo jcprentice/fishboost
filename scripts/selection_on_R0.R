@@ -22,9 +22,12 @@ safe_source(
     )
 
     params$traits_source <- "pedigree"
-    params$patch_dataset <- "fb-final"
-    params$patch_name <- "scen-1-1"
-    params$patch_state <- TRUE
+    params$patch <- list(
+        dataset = "fb-final",
+        name = "scen-1-1",
+        type = "sampled",
+        state = TRUE
+    )
     params$msgs <- FALSE
 }
 
@@ -116,7 +119,7 @@ plt <- ggplot(R0dt) +
 print(plt)
 
 
-ggsave(str_glue("{params$patch_dataset}/gfx/{ds}-R0-sim.pdf"),
+ggsave(str_glue("{params$patch$dataset}/gfx/{ds}-R0-sim.pdf"),
        plot = plt, width = 6, height = 4)
 
 

@@ -37,10 +37,12 @@ set.seed(my_seed)
     )
 
     params$traits_source <- "pedigree"
-    params$patch_dataset <- if (cv_type == 2) "fb-notraits" else "fb-final"
-    params$patch_name <- "scen-1-1"
-    params$patch_state <- FALSE
-    params$patch_type <- "mean"
+    params$patch <- list(
+        dataset = if (cv_type == 2) "fb-notraits" else "fb-final",
+        name = "scen-1-1",
+        type = "mean",
+        state = FALSE
+    )
     params$msgs <- TRUE
     # params$I0 <- 1L
 }

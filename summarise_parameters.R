@@ -47,10 +47,10 @@ summarise_parameters <- function(params) {
             .trim = FALSE, .sep = "\n"
         ))
 
-        if (patch_dataset != "") {
+        if (patch$dataset != "") {
             message(str_glue(
-                "- Patching with dataset {patch_dataset} / {patch_name}",
-                "\ttype = {patch_type}, state = {patch_state}",
+                "- Patching with dataset {patch$dataset} / {patch$name}",
+                "\ttype = {patch$type}, state = {patch$state}",
                 .trim = FALSE, .sep = "\n"
             ))
         }

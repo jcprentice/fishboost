@@ -34,7 +34,7 @@ if (run_from_script) {
                                 if (exists("common")) common)) |>
         reorder_protocol()
 
-    # protocol$patch_dataset <- "fb-test"
+    # protocol$patch$dataset <- "fb-test"
 
     # Create params with protocol
     params <- make_parameters(protocol = protocol)
@@ -60,6 +60,7 @@ if (run_from_script) {
         if (param %in% c("model_type", "dataset", "name", "setup", "group_effect",
                          "IEs", "vars", "cors", "h2", "FEs") ||
             (length(value) == 1 && is.na(value))) {
+            message("\t- already handled")
             return()
         }
 
@@ -70,6 +71,9 @@ if (run_from_script) {
             params$priors[str_detect(parameter, param),
                           `:=`(true_val = value,
                                val2 = pmax(val2, 1.2 * value))]
+
+        } else if (str_starts(param, "patch_")) {
+            params$patch[[str_remove(param, "patch_")]] <<- value
 
         } else if (str_starts(param, "prior")) {
             # "prior__abc_xyz__val1" -> "abc_xyz", "val1"
@@ -214,9 +218,9 @@ if (params$sim_new_data %in% c("r", "bici")) {
     # FB only has the last 2 events
     params$pass_events <- c("Tsign", "Tdeath")
 } else {
-    rf <- with(params, str_glue("datasets/{patch_dataset}/data/",
-                                "{patch_name}-out/{sim_new_data}.rds"))
-    popn <- readRDS(rf)$popn[state == max(params$patch_state, 1L)]
+    rf <- with(params, str_glue("datasets/{patch$dataset}/data/",
+                                "{patch$name}-out/{sim_new_data}.rds"))
+    popn <- readRDS(rf)$popn[state == max(params$patch$state, 1L)]
     popn[, state := NULL]
 }
 

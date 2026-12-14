@@ -14,39 +14,39 @@
 
 patch_params <- function(params, trace_row = 0) {
     {
-        patch_dataset <- params$patch_dataset %||% ""
-        patch_name    <- params$patch_name
-        patch_type    <- params$patch_type %||% "median"
-        patch_state   <- params$patch_state %||% FALSE
-        model_traits  <- params$model_traits
-        IEs           <- params$IEs
-        skip_patches  <- params$skip_patches
-        sim_new_data  <- params$sim_new_data
-        msgs          <- params$msgs
+        patch        <- params$patch
+        model_traits <- params$model_traits
+        IEs          <- params$IEs
+        skip_patches <- params$skip_patches
+        sim_new_data <- params$sim_new_data
+        msgs         <- params$msgs
     }
 
     if (msgs) message("Patching parameters ...")
 
-    if (is.na(patch_dataset) || patch_dataset == "") {
+    if (is.na(patch$dataset) || patch$dataset == "") {
         if (msgs) message("- no patches necessary")
         return(params)
     }
 
-    if (msgs) message(str_glue("- using *{patch_type}* posteriors from ",
-                               "'{patch_dataset}' scenario {patch_name} ..."))
+    if (msgs) {
+        with(patch, message(str_glue(
+            "- using *{type}* posteriors from '{dataset}' scenario {name} ..."
+        )))
+    }
 
     {
-        base_dir      <- str_glue("datasets/{patch_dataset}")
+        base_dir      <- str_glue("datasets/{patch$dataset}")
         data_dir      <- str_glue("{base_dir}/data")
         results_dir   <- str_glue("{base_dir}/results")
-        patch_out_dir <- str_glue("{data_dir}/{patch_name}-out")
+        patch_out_dir <- str_glue("{data_dir}/{patch$name}-out")
     }
 
     # Make changes to a copy of params and later return that
     params2 <- copy(params)
 
 
-    # If 'patch_state' is specified, use that, otherwise check if a trace file
+    # If 'patch$state' is specified, use that, otherwise check if a trace file
     # is present and store the row used.
 
     summary_src <- if (sim_new_data == "summary_sim") "summary_sim" else "summary_inf"
@@ -54,34 +54,34 @@ patch_params <- function(params, trace_row = 0) {
     # Select patch ----
 
     # This might be already set, in which case skip
-    # if (!is.numeric(patch_state) && patch_state == TRUE) {
-    if (identical(patch_state, TRUE)) {
+    # if (!is.numeric(patch$state) && patch$state == TRUE) {
+    if (identical(patch$state, TRUE)) {
         f <- str_glue("{patch_out_dir}/{summary_src}.rds")
-        patch_state <- if (!file.exists(f)) {
+        patch$state <- if (!file.exists(f)) {
             message("- no state files found, continuing without")
             FALSE
         } else {
-            if (patch_type == "sampled") {
+            if (patch$type == "sampled") {
                 readRDS(f)$parameters[, sample(state, 1)]
             } else {
                 0
             }
         }
     }
-    params2$patch_state <- patch_state
+    params2$patch$state <- patch$state
 
     # Load patch ----
 
-    # Use patch_state
-    if (is.numeric(patch_state)) {
-        if (msgs) message(str_glue("- using state: {patch_state}"))
+    # Use patch$state
+    if (is.numeric(patch$state)) {
+        if (msgs) message(str_glue("- using state: {patch$state}"))
 
         f <- str_glue("{patch_out_dir}/{summary_src}.rds")
         tmp <- readRDS(f)$parameters[!str_starts(parameter, "Group|G_")]
-        tmp <- if (patch_state == 0) {
-            tmp[, .(value = get(patch_type)(value)), parameter]
+        tmp <- if (patch$state == 0) {
+            tmp[, .(value = get(patch$type)(value)), parameter]
         } else {
-            tmp[state == patch_state]
+            tmp[state == patch$state]
         }
         # This is for renaming the parameters in BICI
         patch_vals <- setNames(as.list(tmp$value), tmp$parameter)
@@ -91,7 +91,7 @@ patch_params <- function(params, trace_row = 0) {
     # Use trace file
     # Caution: 0 == FALSE, so instead test if is logical, since we've already
     # handled is TRUE
-    if (identical(patch_state, FALSE)) {
+    if (identical(patch$state, FALSE)) {
         # Get parameters from trace file
         f <- str_glue("{patch_out_dir}/trace_combine.tsv")
         if (!file.exists(f)) {
@@ -101,9 +101,9 @@ patch_params <- function(params, trace_row = 0) {
         trace_file <- fread(f)
 
         # Extract list of posterior values from trace file
-        patch_vals <- if (patch_type == "mean") {
+        patch_vals <- if (patch$type == "mean") {
             map(trace_file, mean)
-        } else if (patch_type == "median") {
+        } else if (patch$type == "median") {
             map(trace_file, median)
         } else {
             if (!trace_row %between% c(1, nrow(trace_file))) {
@@ -118,7 +118,7 @@ patch_params <- function(params, trace_row = 0) {
 
 
     # Load results file to get any parameters not saved in trace file
-    rf <- str_glue("{results_dir}/{patch_name}.rds")
+    rf <- str_glue("{results_dir}/{patch$name}.rds")
     # Save this for later
     resfile_exists <- file.exists(rf)
     if (resfile_exists) {

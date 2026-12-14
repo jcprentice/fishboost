@@ -1,41 +1,37 @@
 patch_in_traits <- function(popn, params) {
     message("Patching popn with traits ...")
     {
-        setup           <- params$setup
-        patch_dataset   <- params$patch_dataset %||% ""
-        name            <- params$patch_name
-        model_traits    <- params$model_traits
-        patch_state     <- params$patch_state
-        patch_type      <- params$patch_type
-        traits_source   <- params$traits_source
-        msgs            <- params$msgs
+        setup         <- params$setup
+        patch         <- params$patch
+        traits_source <- params$traits_source
+        msgs          <- params$msgs
     }
 
-    if (traits_source != "posterior" || patch_dataset == "") {
+    if (traits_source != "posterior" || patch$dataset == "") {
         if (msgs) message("- not requested")
         return(popn)
     }
 
     {
-        base_dir    <- str_glue("datasets/{patch_dataset}")
+        base_dir    <- str_glue("datasets/{patch$dataset}")
         data_dir    <- str_glue("{base_dir}/data")
         results_dir <- str_glue("{base_dir}/results")
-        output_dir  <- str_glue("{data_dir}/{name}-out")
+        output_dir  <- str_glue("{data_dir}/{patch$name}-out")
         states_dir  <- str_glue("{output_dir}/states")
         inf_out_dir <- str_glue("{output_dir}/output-inf")
     }
 
     # If we're not using mean or median, then need to sample from the files
     # available, so check if we even have any first
-    if (patch_type %notin% c("mean", "median")) {
+    if (patch$type %notin% c("mean", "median")) {
         f <- str_glue("{output_dir}/summary_inf.rds")
 
         # If we don't find anything, revert to patching with median
         message("- no ETC file, reverting to posterior median")
-        if (!file.exists(f)) patch_type <- "median"
+        if (!file.exists(f)) patch$type <- "median"
     }
 
-    if (patch_type %in% c("mean", "median")) {
+    if (patch$type %in% c("mean", "median")) {
         f <- str_glue("{output_dir}/summary_inf.rds")
         if (file.exists(f)) {
             tmp <- readRDS(f)$popn # FIXME
@@ -45,18 +41,18 @@ patch_in_traits <- function(popn, params) {
             stop(str_glue("- '{f}' not found!"))
         }
 
-        if (msgs) message(str_glue("- making popn by copying EBVs from '{patch_dataset}/{name}' ..."))
+        if (msgs) message(str_glue("- making popn by copying EBVs from '{patch$dataset}/{patch$name}' ..."))
 
-    } else if (is.numeric(patch_state)) {
+    } else if (is.numeric(patch$state)) {
         f <- str_glue("{output_dir}/summary_inf.rds")
         if (file.exists(f)) {
-            ebvs <- readRDS(f)$ies[state == patch_state, map(.SD, mean), id, .SDcols = -1]
+            ebvs <- readRDS(f)$ies[state == patch$state, map(.SD, mean), id, .SDcols = -1]
         } else {
             stop(str_glue("- '{f}' not found!"))
         }
 
-        if (msgs) message(str_glue("- making popn by copying EBVs from '{patch_dataset}/{name}'\n",
-                                   "- using state '{patch_state}' ..."))
+        if (msgs) message(str_glue("- making popn by copying EBVs from '{patch$dataset}/{patch$name}'\n",
+                                   "- using state '{patch$state}' ..."))
     } else if (!is.null(params$trace_row)) {
         trace_row <- params$trace_row
         f <- str_glue("{output_dir}/trace_combine.tsv")
